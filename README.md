@@ -6,6 +6,8 @@ DEAD DROP is a four-player espionage game where identities stay secret, decision
 
 Built for the **Zama Developer Program, Mainnet Season 5: Confidential Gaming**.
 
+**Play:** https://deaddrop-pink.vercel.app · **Contract (Sepolia):** [`0x73aa8cEC…883108A`](https://sepolia.etherscan.io/address/0x73aa8cEC762cB3f114159301817249B90883108A)
+
 ![DEAD DROP home](docs/screenshots/page-home.png)
 
 ---
@@ -264,12 +266,16 @@ Trust assumptions, stated plainly:
 
 | Contract | Network | Address |
 |---|---|---|
-| `DeadDrop` | Sepolia (11155111) | **Pending deployment.** It will be listed here and in `contracts/deployments/sepolia/DeadDrop.json`. |
+| `DeadDrop` | Sepolia (11155111) | [`0x73aa8cEC762cB3f114159301817249B90883108A`](https://sepolia.etherscan.io/address/0x73aa8cEC762cB3f114159301817249B90883108A) |
 | Zama ACL | Sepolia | `0xf0Ffdc93b7E186bC2f8CB3dAA75D86d1930A433D` |
 | Zama FHEVM coprocessor | Sepolia | `0x92C920834Ec8941d2C77D188936E1f7A6f49c127` |
 | Zama KMS verifier | Sepolia | `0xbE0E383937d564D7FF0BC3b46c51f0bF8d5C311A` |
 
 Relayer: `https://relayer.testnet.zama.org`.
+
+- Deployment tx: [`0xee3e4205…1546a3`](https://sepolia.etherscan.io/tx/0xee3e42050d13580f13e953260e2145b160f0205694228ad9ae2bfb03e91546a3) (block 12304953). The full record, with ABI and solc input, is in [`contracts/deployments/sepolia/DeadDrop.json`](contracts/deployments/sepolia/DeadDrop.json).
+- Ghost wallets: ANALYST `0x33a48e164c8ae50c630C2f205CeA7ed513ac8248`, OPPORTUNIST `0xd4Cb9B31C19Cef9245114E5D425b68037ceB23E8`, PHANTOM `0x3d2117506aE0781e5324af4f10c88E8fd5d8a389`. Keeper `0xb15f79657a71573BCFd53136493A42287c8FF7c9`.
+- Frontend: **https://deaddrop-pink.vercel.app**
 
 ## 13. Sepolia deployment instructions
 
@@ -382,7 +388,6 @@ SOLO         1 human + 3 Ghosts · 3 ghost joinGame + 9 ghost submitAction + 3 g
 
 ## 17. Known limitations
 
-- **Sepolia deployment pending.** Everything above was verified on the local FHEVM mock. The live Sepolia deployment and Sepolia E2E run are the final step (§12).
 - **No AFK timeout.** If a player stops responding, the round waits forever. The host can only cancel in the lobby.
 - **Public metadata.** *Whether* and *when* a seat acted is public (the submission bitmask and events). So is everything posted on the channel. Only the *content* of actions and votes is encrypted.
 - **Solo operator trust.** See §11. The Ghost server operator could, in principle, decrypt the Ghosts' secrets.

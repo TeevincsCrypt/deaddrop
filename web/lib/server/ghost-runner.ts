@@ -193,7 +193,9 @@ async function send(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     args: args as any,
   });
-  return wallet.writeContract(request);
+  // Explicit limit with 30% headroom over the estimate (exact estimates can run out of gas).
+  const gas = await client().estimateContractGas({ ...contract, account, functionName, args: args as any }); // eslint-disable-line @typescript-eslint/no-explicit-any
+  return wallet.writeContract({ ...request, gas: (gas * 13n) / 10n });
 }
 
 /** Relays a KMS-signed public decryption for a game awaiting a reveal. Works for any game. */

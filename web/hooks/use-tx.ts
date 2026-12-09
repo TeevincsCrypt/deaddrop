@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import type { Hex } from "viem";
 import { useAccount, useChainId, useSwitchChain, useWriteContract } from "wagmi";
-import { waitForTransactionReceipt } from "wagmi/actions";
+import { getPublicClient, waitForTransactionReceipt } from "wagmi/actions";
 import { wagmiConfig } from "@/components/providers";
 import { deadDropAbi } from "@/lib/abi";
 import { CHAIN, DEADDROP_ADDRESS } from "@/lib/config";
@@ -30,6 +30,8 @@ function friendly(e: unknown): string {
   return msg.split("\n")[0].slice(0, 220);
 }
 
+export const gasWithHeadroom = (estimate: bigint) => (estimate * 13n) / 10n;
+
 /** Wallet transaction lifecycle (+ optional FHE encryption step) with a per-session log. */
 export function useDeadDropTx() {
   const { address } = useAccount();
@@ -54,14 +56,18 @@ export function useDeadDropTx() {
         setStage(opts.encrypts ? "encrypting" : "signing");
         const args = await buildArgs();
         setStage("signing");
-        const hash = await writeContractAsync({
+        const call = {
           address: DEADDROP_ADDRESS,
           abi: deadDropAbi,
           functionName,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           args: args as any,
           chainId: CHAIN.id,
-        });
+        } as const;
+        // Explicit limit with 30% headroom: an exact estimate can run out of gas on Sepolia,
+        // and not every wallet pads estimates. Also surfaces contract reverts before signing.
+        const est = await getPublicClient(wagmiConfig, { chainId: CHAIN.id })!.estimateContractGas({ ...call, account: address });
+        const hash = await writeContractAsync({ ...call, gas: gasWithHeadroom(est) });
         setLog((l) => [{ label, hash, at: Date.now(), status: "pending" as const }, ...l]);
         setStage("pending");
         const receipt = await waitForTransactionReceipt(wagmiConfig, { hash, chainId: CHAIN.id });
