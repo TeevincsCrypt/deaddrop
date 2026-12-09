@@ -233,6 +233,18 @@ export function DossierPanel({
 
 // ───────────────────────────────────────────────────────────── MISSION
 
+/** Elapsed time on the current mission, as seen by this client. Informational only. */
+function useMissionClock(mission: number) {
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    setSecs(0);
+    const t = setInterval(() => setSecs(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [mission]);
+  return `${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`;
+}
+
 export function MissionPanel({
   game,
   mySeat,
@@ -254,6 +266,7 @@ export function MissionPanel({
     setChoice(null);
     setTarget(null);
   }, [m]);
+  const clock = useMissionClock(m);
 
   const submitted = mySeat >= 0 && hasSubmitted(game, mySeat);
   const roleKnown = dossier.isMole !== undefined;
@@ -275,7 +288,9 @@ export function MissionPanel({
       <div className="border-b border-line bg-coal/80 px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-xs tracking-[0.3em] text-crimson">{b.code}</span>
-          <span className="font-mono text-[10px] tracking-widest text-faint">{b.location}</span>
+          <span className="font-mono text-[10px] tracking-widest text-faint">
+            {b.location} · <span title="Time on this mission (no on-chain deadline)">T+{clock}</span>
+          </span>
         </div>
         <motion.h2 key={b.name} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="mt-1 font-display text-5xl font-black tracking-wide">
           {b.name}

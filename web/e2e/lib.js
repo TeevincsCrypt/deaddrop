@@ -48,16 +48,91 @@ function walletShim(address, rpc) {
   })();`;
 }
 
+// ── Sepolia mode (E2E_NETWORK=sepolia) ────────────────────────────────────────
+// Test wallets sign in this Node process (viem local accounts); the page only gets an
+// EIP-1193 provider that calls back into Node. Keys come from E2E_KEYS (comma-separated,
+// from a gitignored file) and never enter the page.
+const SEPOLIA = process.env.E2E_NETWORK === "sepolia";
+const E2E_KEYS = (process.env.E2E_KEYS || "").split(",").filter(Boolean);
+
+function bridgedShim(address, chainIdHex) {
+  return `
+  (() => {
+    const ADDR = ${JSON.stringify(address)};
+    const listeners = {};
+    window.ethereum = {
+      isE2EWallet: true,
+      async request({ method, params }) {
+        switch (method) {
+          case "eth_requestAccounts": case "eth_accounts": return [ADDR];
+          case "eth_chainId": return ${JSON.stringify(chainIdHex)};
+          case "net_version": return String(parseInt(${JSON.stringify(chainIdHex)}, 16));
+          case "wallet_switchEthereumChain": case "wallet_addEthereumChain": return null;
+          case "wallet_requestPermissions": case "wallet_getPermissions": return [{ parentCapability: "eth_accounts" }];
+        }
+        const r = await window.__e2eWallet(method, params || []);
+        if (r && r.__error) { const e = new Error(r.__error.message); e.code = r.__error.code; throw e; }
+        return r;
+      },
+      on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); },
+      removeListener(evt, fn) { listeners[evt] = (listeners[evt] || []).filter((f) => f !== fn); },
+    };
+  })();`;
+}
+
+function sepoliaSigner(pk) {
+  const { createWalletClient, createPublicClient, http } = require("viem");
+  const { privateKeyToAccount } = require("viem/accounts");
+  const { sepolia } = require("viem/chains");
+  const account = privateKeyToAccount(pk);
+  const transport = http(RPC);
+  const wallet = createWalletClient({ account, chain: sepolia, transport });
+  const pub = createPublicClient({ chain: sepolia, transport });
+  const big = (v) => (v === undefined || v === null ? undefined : BigInt(v));
+  return {
+    address: account.address,
+    async handle(method, params) {
+      try {
+        if (method === "eth_sendTransaction") {
+          const t = params[0];
+          return await wallet.sendTransaction({ to: t.to, data: t.data, value: big(t.value), gas: big(t.gas) });
+        }
+        if (method === "eth_signTypedData_v4") {
+          const td = typeof params[1] === "string" ? JSON.parse(params[1]) : params[1];
+          const { EIP712Domain, ...types } = td.types;
+          void EIP712Domain;
+          return await account.signTypedData({ domain: td.domain, types, primaryType: td.primaryType, message: td.message });
+        }
+        if (method === "personal_sign") return await account.signMessage({ message: { raw: params[0] } });
+        return await pub.request({ method, params });
+      } catch (e) {
+        return { __error: { message: e.shortMessage || e.message, code: e.code ?? -32603 } };
+      }
+    },
+  };
+}
+
 async function launch() {
-  return chromium.launch();
+  // In Sepolia mode the browser must reach the relayer/RPC through the session proxy.
+  const proxy = SEPOLIA && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "localhost,127.0.0.1" } : undefined;
+  return chromium.launch(proxy ? { proxy } : {});
 }
 
 async function newPlayer(browser, index, label) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
-  await ctx.addInitScript(walletShim(ACCOUNTS[index], RPC));
+  let address = ACCOUNTS[index];
+  if (SEPOLIA) {
+    if (!E2E_KEYS[index]) throw new Error(`E2E_KEYS needs a key for player #${index}`);
+    const signer = sepoliaSigner(E2E_KEYS[index]);
+    address = signer.address;
+    await ctx.exposeFunction("__e2eWallet", (method, params) => signer.handle(method, params));
+    await ctx.addInitScript(bridgedShim(address, "0xaa36a7"));
+  } else {
+    await ctx.addInitScript(walletShim(address, RPC));
+  }
   const page = await ctx.newPage();
   page.label = label;
-  page.address = ACCOUNTS[index];
+  page.address = address;
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && page.errors.push(m.text().slice(0, 300)));
