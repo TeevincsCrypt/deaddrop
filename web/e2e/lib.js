@@ -5,6 +5,8 @@ const { chromium } = require("playwright");
 
 const BASE = process.env.E2E_BASE || "http://localhost:3100";
 const RPC = process.env.E2E_RPC || "http://127.0.0.1:8545";
+// Live networks are slower (block times, relayer round-trips): scale every wait.
+const TF = process.env.E2E_NETWORK === "sepolia" ? 4 : 1;
 const SHOTS = process.env.E2E_SHOTS || "./e2e/screenshots";
 
 // Hardhat default mnemonic accounts #0-#3 (public test keys; local only)
@@ -144,7 +146,7 @@ async function connect(page) {
   if (!(await btn.isVisible().catch(() => false))) return;
   await btn.click();
   await page.getByText(/browser wallet|injected/i).first().click();
-  await page.getByRole("button", { name: /connect wallet/i }).first().waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+  await page.getByRole("button", { name: /connect wallet/i }).first().waitFor({ state: "detached", timeout: 15000 * TF }).catch(() => {});
 }
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -155,11 +157,11 @@ async function shot(page, name) {
 
 async function decryptRole(page) {
   const btn = page.getByRole("button", { name: /decrypt my role/i });
-  await btn.waitFor({ timeout: 60000 });
+  await btn.waitFor({ timeout: 60000 * TF });
   await btn.click();
   const mole = page.getByText("THE MOLE", { exact: true });
   const agent = page.getByText("AGENT", { exact: true }).first();
-  await Promise.race([mole.waitFor({ timeout: 60000 }), page.locator("text=Hold the missions and unmask the Mole").waitFor({ timeout: 60000 })]);
+  await Promise.race([mole.waitFor({ timeout: 60000 * TF }), page.locator("text=Hold the missions and unmask the Mole").waitFor({ timeout: 60000 * TF })]);
   const isMole = await mole.isVisible().catch(() => false);
   void agent;
   return isMole;
@@ -174,7 +176,7 @@ async function submitAction(page, kind, targetSeat) {
   await page.waitForFunction(
     (m) => document.body.innerText.includes("ACTION SEALED ON-CHAIN") || !document.body.innerText.includes(m),
     mission,
-    { timeout: 90000 },
+    { timeout: 90000 * TF },
   );
 }
 
@@ -184,7 +186,7 @@ async function castVote(page, targetSeat) {
   await page.waitForFunction(
     () => /BALLOT SEALED|DECRYPTING THE VERDICT|THE MOLE WAS|DECLASSIFIED/.test(document.body.innerText),
     null,
-    { timeout: 90000 },
+    { timeout: 90000 * TF },
   );
 }
 
@@ -199,4 +201,4 @@ async function warp(seconds) {
   await rpc("evm_mine", []);
 }
 
-module.exports = { BASE, ACCOUNTS, launch, newPlayer, connect, log, shot, decryptRole, submitAction, castVote, warp, rpc };
+module.exports = { TF, BASE, ACCOUNTS, launch, newPlayer, connect, log, shot, decryptRole, submitAction, castVote, warp, rpc };

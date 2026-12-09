@@ -1,7 +1,7 @@
 // Multiplayer E2E: four separate browser contexts, four separate wallets, one game, real UI.
 // Scenario covers every outcome: M1 COMPROMISED, M2 INTERCEPTED (+ private intel), M3 SUCCESS,
 // then the agents unmask the Mole with sealed ballots.
-const { BASE, launch, newPlayer, connect, log, shot, decryptRole, submitAction, castVote } = require("./lib");
+const { TF, BASE, launch, newPlayer, connect, log, shot, decryptRole, submitAction, castVote } = require("./lib");
 
 const NAMES = ["ALPHA", "BRAVO", "CHARLIE", "DELTA"];
 
@@ -16,7 +16,7 @@ const NAMES = ["ALPHA", "BRAVO", "CHARLIE", "DELTA"];
     await connect(host);
     await host.getByPlaceholder("CODENAME").first().fill(NAMES[0]);
     await host.getByRole("button", { name: /create operation room/i }).click();
-    await host.waitForURL(/\/op\/\d+$/, { timeout: 60000 });
+    await host.waitForURL(/\/op\/\d+$/, { timeout: 60000 * TF });
     const url = host.url();
     const gameId = url.split("/").pop();
     log(`host created operation #${gameId}`);
@@ -28,21 +28,21 @@ const NAMES = ["ALPHA", "BRAVO", "CHARLIE", "DELTA"];
       await connect(p[i]);
       await p[i].getByPlaceholder("CODENAME").fill(NAMES[i]);
       await p[i].getByRole("button", { name: /join operation/i }).click();
-      await p[i].getByText("You are seated. Waiting for the host to start.").waitFor({ timeout: 60000 });
+      await p[i].getByText("You are seated. Waiting for the host to start.").waitFor({ timeout: 60000 * TF });
       log(`${NAMES[i]} joined from ${p[i].address}`);
     }
-    await host.getByText(/4\/4 OPERATIVES READY/).waitFor({ timeout: 30000 });
+    await host.getByText(/4\/4 OPERATIVES READY/).waitFor({ timeout: 30000 * TF });
     await shot(host, "mp-01-lobby-full");
 
     // ── host starts: encrypted role draw
     await host.getByRole("button", { name: /start operation/i }).click();
-    await host.getByText("OPERATION BLACKOUT").waitFor({ timeout: 60000 });
+    await host.getByText("OPERATION BLACKOUT").waitFor({ timeout: 60000 * TF });
     log("operation started");
 
     // ── each player privately decrypts their own role
     const roles = [];
     for (let i = 0; i < 4; i++) {
-      await p[i].getByText("OPERATION BLACKOUT").waitFor({ timeout: 30000 });
+      await p[i].getByText("OPERATION BLACKOUT").waitFor({ timeout: 30000 * TF });
       roles[i] = await decryptRole(p[i]);
       log(`${NAMES[i]} decrypted own role: ${roles[i] ? "MOLE" : "AGENT"}`);
     }
@@ -66,22 +66,22 @@ const NAMES = ["ALPHA", "BRAVO", "CHARLIE", "DELTA"];
     for (let m = 0; m < 3; m++) {
       const plan = plans[m];
       for (let i = 0; i < 4; i++) {
-        await p[i].getByRole("heading", { name: BRIEF[m] }).waitFor({ timeout: 60000 });
-        await p[i].locator(".fixed.inset-0").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+        await p[i].getByRole("heading", { name: BRIEF[m] }).waitFor({ timeout: 60000 * TF });
+        await p[i].locator(".fixed.inset-0").waitFor({ state: "detached", timeout: 15000 * TF }).catch(() => {});
         if (i === mole) await submitAction(p[i], plan.mole);
         else if (i === plan.guard) await submitAction(p[i], "PROTECT", mole);
         else await submitAction(p[i], "SUPPORT");
         log(`M${m + 1}: ${NAMES[i]} sealed action`);
       }
       // Reveal is relayed by the keeper (server) — wait for the KMS-verified outcome
-      await host.getByText(plan.expect).first().waitFor({ timeout: 120000 });
+      await host.getByText(plan.expect).first().waitFor({ timeout: 120000 * TF });
       log(`M${m + 1} outcome on-chain: ${plan.expect}`);
       await shot(host, `mp-03-m${m + 1}-outcome`);
       for (const pg of p) await pg.keyboard.press("Escape").catch(() => {});
       await host.waitForTimeout(4500); // overlay auto-dismiss
       if (m === 1) {
         const g = p[agents[0]];
-        await g.getByText(/Your guard caught/).waitFor({ timeout: 60000 });
+        await g.getByText(/Your guard caught/).waitFor({ timeout: 60000 * TF });
         log(`M2: guard ${NAMES[agents[0]]} privately decrypted intel: caught ${NAMES[mole]}`);
         await shot(g, "mp-04-private-intel");
         const otherSees = await p[agents[1]].getByText(/Your guard caught/).count();
@@ -90,14 +90,14 @@ const NAMES = ["ALPHA", "BRAVO", "CHARLIE", "DELTA"];
     }
 
     // ── tribunal
-    await host.getByText("THE TRIBUNAL", { exact: true }).waitFor({ timeout: 60000 });
+    await host.getByText("THE TRIBUNAL", { exact: true }).waitFor({ timeout: 60000 * TF });
     for (let i = 0; i < 4; i++) {
       const target = i === mole ? agents[0] : mole;
       await castVote(p[i], target);
       log(`${NAMES[i]} cast sealed ballot`);
     }
-    await host.getByText("THE MOLE WAS").waitFor({ timeout: 120000 });
-    await host.getByText("AGENTS WIN").waitFor({ timeout: 30000 });
+    await host.getByText("THE MOLE WAS").waitFor({ timeout: 120000 * TF });
+    await host.getByText("AGENTS WIN").waitFor({ timeout: 30000 * TF });
     await host.waitForTimeout(1500);
     log(`final reveal: Mole = ${NAMES[mole]}, AGENTS WIN`);
     await shot(host, "mp-05-final");
