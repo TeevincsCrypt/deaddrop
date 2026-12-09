@@ -11,7 +11,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "wallets": "node scripts/new-wallets.mjs",
+    "e2e:solo": "node e2e/solo.js",
+    "e2e:multiplayer": "node e2e/multiplayer.js"
   },
   "dependencies": {
     "@fhevm/mock-utils": "0.4.2",
