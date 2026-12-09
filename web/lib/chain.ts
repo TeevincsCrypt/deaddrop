@@ -78,17 +78,17 @@ export async function readGameEvents(
   // Public RPCs cap log ranges; walk in chunks.
   const STEP = 9_000n;
   for (let start = fromBlock; start <= latest; start += STEP + 1n) {
-    const end = start + STEP > latest ? latest : start + STEP;
-    const logs = (await client.request({
-      method: "eth_getLogs",
-      params: [
-        {
-          address: DEADDROP_ADDRESS,
-          fromBlock: toHex(start),
-          toBlock: toHex(end),
-          topics: [null, topic],
-        },
-      ],
+    const last = start + STEP >= latest;
+    // The final chunk asks for "latest": load-balanced public RPCs can have backends a block
+    // or two behind the head we just read, and reject an explicit toBlock past their tip.
+    const query = (toBlock: Hex | "latest") =>
+      client.request({
+        method: "eth_getLogs",
+        params: [{ address: DEADDROP_ADDRESS, fromBlock: toHex(start), toBlock, topics: [null, topic] }],
+      });
+    const logs = (await query(last ? "latest" : toHex(start + STEP)).catch(async () => {
+      await new Promise((r) => setTimeout(r, 1500));
+      return query(last ? "latest" : toHex(start + STEP));
     })) as { data: Hex; topics: [Hex, ...Hex[]]; transactionHash: Hex; blockNumber: Hex; logIndex: Hex }[];
     for (const log of logs) {
       try {
