@@ -82,6 +82,7 @@ contract DeadDrop is ZamaEthereumConfig {
         bool agentsWin;
         uint64 createdAt;
         uint64 updatedAt;
+        uint64 createdBlock; // lets clients fetch a game's event log cheaply
     }
 
     // ───────────────────────────────────────────────────────────── storage
@@ -176,6 +177,7 @@ contract DeadDrop is ZamaEthereumConfig {
         g.inviteOnly = inviteOnly;
         g.moleSeat = SEAT_UNKNOWN;
         g.createdAt = uint64(block.timestamp);
+        g.createdBlock = uint64(block.number);
         g.updatedAt = uint64(block.timestamp);
         _outcomes[gameId] = [OUTCOME_PENDING, OUTCOME_PENDING, OUTCOME_PENDING];
         if (inviteOnly) _invitees[gameId] = invitees;

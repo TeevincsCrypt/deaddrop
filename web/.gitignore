@@ -1,0 +1,12 @@
+node_modules
+.next
+next-env.d.ts
+*.tsbuildinfo
+.env*.local
+.env
+.vercel
+/public/relayer-sdk-js.umd.js
+/public/tfhe_bg.wasm
+/public/kms_lib_bg.wasm
+/public/workerHelpers.js
+e2e/screenshots/
