@@ -100,7 +100,7 @@ async function senders(logs) {
     log(`final reveal: ${verdict}`);
     await me.waitForTimeout(3000);
     await shot(me, "solo-05-final");
-    await me.screenshot({ path: "./e2e/screenshots/solo-05-final-full.png", fullPage: true });
+    await me.screenshot({ path: `${process.env.E2E_SHOTS || "./e2e/screenshots"}/solo-05-final-full.png`, fullPage: true });
 
     const votesFrom = await senders(await logsFor(contract, T.vote, gameId));
     const ghostVotes = votesFrom.filter((s) => ghostAddrs.includes(s)).length;

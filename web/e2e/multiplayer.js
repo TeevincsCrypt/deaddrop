@@ -101,7 +101,7 @@ const NAMES = ["ALPHA", "BRAVO", "CHARLIE", "DELTA"];
     await host.waitForTimeout(1500);
     log(`final reveal: Mole = ${NAMES[mole]}, AGENTS WIN`);
     await shot(host, "mp-05-final");
-    await host.screenshot({ path: "./e2e/screenshots/mp-05-final-full.png", fullPage: true });
+    await host.screenshot({ path: `${process.env.E2E_SHOTS || "./e2e/screenshots"}/mp-05-final-full.png`, fullPage: true });
 
     const errs = p.flatMap((x) => x.errors.map((e) => `${x.label}: ${e}`));
     log(`console/page errors: ${errs.length}`);

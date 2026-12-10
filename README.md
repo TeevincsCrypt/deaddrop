@@ -211,7 +211,7 @@ makePubliclyDecryptable(outcome)
 
 Resolution runs inside the 4th `submitAction` and fits well within the FHEVM HCU limits.
 
-**Measured gas** (local FHEVM mock; Sepolia figures can differ): `createGame` ≈ 251k, `joinGame` ≈ 108–113k, `startGame` ≈ 457k, `submitAction` ≈ 207k (≈ 1.42M for the 4th, which resolves the mission), `castVote` ≈ 207k (≈ 453k for the 4th, which tallies), `revealMission` ≈ 107k, `revealVerdict` ≈ 105k.
+**Measured gas on Sepolia** (5 complete live games, 126 transactions): `createGame` 0.71–1.14M · `joinGame` ≈ 0.38M · `startGame` ≈ 1.76M · `submitAction` ≈ 0.59M (≈ 3.48M for the 4th, which resolves the mission under FHE) · `castVote` ≈ 0.59M (≈ 1.19M for the 4th, which tallies) · `revealMission` ≈ 0.40M · `revealVerdict` ≈ 0.39M. Every write is sent with a 30% gas margin over the estimate.
 
 ## 9. Encrypted data design
 
@@ -371,14 +371,40 @@ cd web && npm run e2e:multiplayer
 cd web && E2E_CONTRACT=0x5FbDB2315678afecb367f032d93F642f64180aa3 npm run e2e:solo
 ```
 
-Latest results:
+Latest results on the local FHEVM mock:
 
 ```
 MULTIPLAYER  4 wallets · M1 COMPROMISED · M2 INTERCEPTED (intel visible only to the guard)
-             · M3 SUCCESS · sealed tribunal · AGENTS WIN          PASSED in 47s, 0 console errors
+             · M3 SUCCESS · sealed tribunal · AGENTS WIN          PASSED in 50s, 0 console errors
 SOLO         1 human + 3 Ghosts · 3 ghost joinGame + 9 ghost submitAction + 3 ghost castVote
-             txs verified on-chain as sent from the Ghost wallets   PASSED in 126s, 0 console errors
+             txs verified on-chain as sent from the Ghost wallets   PASSED in 130s, 0 console errors
 ```
+
+### End-to-end: live Sepolia + the deployed site
+
+The same suites run against the **production deployment** (https://deaddrop-pink.vercel.app), the **live Sepolia contract**, and **Zama's testnet relayer and KMS**. Each test wallet signs in the Node test process with its own Sepolia key, and the page only sees an EIP-1193 provider. Keys come from a gitignored file and never enter the page.
+
+```bash
+cd web
+E2E_BASE=https://deaddrop-pink.vercel.app E2E_NETWORK=sepolia \
+  E2E_RPC=<sepolia rpc> E2E_KEYS=<4 funded test keys, comma-separated> npm run e2e:multiplayer
+E2E_BASE=https://deaddrop-pink.vercel.app E2E_NETWORK=sepolia E2E_RPC=<sepolia rpc> \
+  E2E_KEYS=<key> E2E_CONTRACT=0x73aa8cEC762cB3f114159301817249B90883108A npm run e2e:solo
+```
+
+Latest live results:
+
+```
+MULTIPLAYER (op #6)  4 Sepolia wallets · roles decrypted via Zama KMS (exactly one Mole)
+                     · M1 COMPROMISED · M2 SABOTAGE INTERCEPTED (guard alone decrypts "caught ALPHA")
+                     · M3 SUCCESS · 4 sealed ballots · KMS-verified verdict: AGENTS WIN
+                                                                  PASSED in 559s, 0 console errors
+SOLO (op #5)         1 human + 3 Ghosts run by the Vercel server · 3 joinGame + 9 submitAction
+                     + 3 castVote verified on-chain from the Ghost wallets · THE MOLE WINS
+                                                                  PASSED in 372s, 0 console errors
+```
+
+Earlier live runs (ops #1–#4, including two against a local build pointed at Sepolia) also passed. They surfaced two real issues, both now fixed: an exact gas estimate that ran out of gas on Sepolia, and load-balanced RPC lag. Live games take a few minutes because of Sepolia block times and relayer round-trips.
 
 ### Manual security checklist
 
