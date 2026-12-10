@@ -26,6 +26,8 @@ export async function POST(req: Request) {
     const report = await tick(gameId);
     return NextResponse.json(report);
   } catch (e) {
+    // A load-balanced RPC backend can lag a block behind the one that saw createGame.
+    if (/GameNotFound/.test((e as Error).message)) return NextResponse.json({ phase: -1, sent: [], waiting: ["game not visible on this RPC node yet"], errors: [] });
     console.error(`[${new URL(req.url).pathname}]`, (e as Error).message);
     return NextResponse.json({ error: (e as Error).message.slice(0, 300) }, { status: 500 });
   }
